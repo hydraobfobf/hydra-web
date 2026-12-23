@@ -72,9 +72,30 @@ def create_key(client: TestClient, name: str = "test-key") -> dict:
 def test_health_and_security_headers(client: TestClient) -> None:
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json()["status"] == "ok"
+    assert response.json()["version"]
     assert response.headers["X-Content-Type-Options"] == "nosniff"
     assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_invalid_script_reports_reason(client: TestClient) -> None:
+    created = create_key(client)
+    response = client.post(
+        "/api/v1/obfuscate",
+        headers={"X-API-Key": created["key"]},
+        json={"script": "local = = ="},
+    )
+    assert response.status_code == 422
+    assert "not valid Lua/Luau" in response.json()["detail"]
+
+
+def test_diagnostics_requires_admin_and_reports_status(client: TestClient) -> None:
+    assert client.get("/admin/diagnostics").status_code == 401
+    response = client.get("/admin/diagnostics", headers=ADMIN_HEADERS)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["executable_exists"] is True
+    assert body["test_obfuscation"]["ok"] is True
 
 
 def test_obfuscate_requires_api_key(client: TestClient) -> None:
@@ -235,3 +256,26 @@ def test_missing_bin_dir_fails_fast(tmp_path: Path) -> None:
             timeout_seconds=10,
             max_concurrency=1,
         )
+
+
+def test_obfuscation_retries_with_fallback(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.obfuscator import ObfuscationError, Obfuscator
+
+    original = Obfuscator._run
+    attempts: list[tuple[str, ...]] = []
+
+    def flaky(self, script, extra_args, timeout):
+        attempts.append(extra_args)
+        if len(attempts) == 1:
+            raise ObfuscationError("boom", "the obfuscator failed")
+        return original(self, script, extra_args, timeout)
+
+    monkeypatch.setattr(Obfuscator, "_run", flaky)
+    created = create_key(client)
+    response = client.post(
+        "/api/v1/obfuscate",
+        headers={"X-API-Key": created["key"]},
+        json={"script": "print(1)"},
+    )
+    assert response.status_code == 200
+    assert attempts == [(), ("--profile", "base")]

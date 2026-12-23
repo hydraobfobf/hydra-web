@@ -102,6 +102,7 @@ cookie/session auth.
 | `POST` | `/admin/keys` | `X-Admin-Password` | Create an API key (returned once). |
 | `GET` | `/admin/keys` | `X-Admin-Password` | List keys (prefixes and metadata only). |
 | `DELETE` | `/admin/keys/{id}` | `X-Admin-Password` | Revoke a key. |
+| `GET` | `/admin/diagnostics` | `X-Admin-Password` | Check the deploy: executable, Luau tools, and a live test obfuscation. |
 
 ### Create an API key
 
@@ -150,8 +151,13 @@ Response (`200`):
 ```
 
 Errors: `401` bad/missing key, `413` script or body too large, `422`
-script could not be obfuscated, `429` rate limited, `503` all workers busy,
-`504` obfuscation timed out.
+script could not be obfuscated (the detail names the reason), `429` rate
+limited, `503` all workers busy, `504` obfuscation timed out.
+
+The service retries failed builds with progressively simpler HYDRA settings
+(base profile, then base with no VVM junk), so scripts that trip a strong
+profile still get obfuscated. Scripts that are not valid Lua/Luau cannot be
+obfuscated and return `422` with a clear reason.
 
 ### List / revoke keys
 
@@ -241,6 +247,23 @@ gh repo create hydra-web --private --source=. --remote=origin --push
 - `.python-version` pins Python `3.12`. If Render does not pick it up, set
   the Python version in the service settings.
 - Back up `data/hydra.db` (or rely on Render's daily disk snapshots).
+
+### Troubleshooting a deploy
+
+If every request fails, check which code is live and what the server sees:
+
+```bash
+curl https://YOUR-SERVICE.onrender.com/api/health
+# {"status":"ok","version":"1.1.0"}  <- empty/no version means an old deploy
+
+curl https://YOUR-SERVICE.onrender.com/admin/diagnostics \
+  -H "X-Admin-Password: YOUR_ADMIN_PASSWORD"
+```
+
+`/admin/diagnostics` reports the executable and Luau toolchain paths and runs
+a real test obfuscation. If `test_obfuscation.ok` is false, its `reason` says
+what failed. A `422` response from `/api/v1/obfuscate` also includes the
+reason in `detail`.
 
 ## The `hydra` executable
 

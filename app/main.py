@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import sys
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -33,6 +34,9 @@ from .obfuscator import (
 from .ratelimit import SlidingWindowLimiter
 
 log = logging.getLogger("hydra.web")
+
+VERSION = "1.1.0"
+_REQUIRED_LUAU_TOOLS = ("luau", "luau-ast", "luau-compile")
 
 
 def _resolve_path(path: str, root: Path) -> Path:
@@ -106,7 +110,7 @@ def create_app(config: AppConfig) -> FastAPI:
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
-        return {"status": "ok"}
+        return {"status": "ok", "version": VERSION}
 
     @app.post("/api/v1/obfuscate", response_model=ObfuscateResponse)
     def obfuscate(
@@ -148,12 +152,13 @@ def create_app(config: AppConfig) -> FastAPI:
                 "timeout",
             )
             raise HTTPException(status_code=504, detail="Obfuscation timed out") from None
-        except ObfuscationError:
+        except ObfuscationError as exc:
             database.record_job(
                 api_key["id"], script_sha256, len(script_bytes), 0, 0, "failed"
             )
             raise HTTPException(
-                status_code=422, detail="The script could not be obfuscated"
+                status_code=422,
+                detail=f"The script could not be obfuscated: {exc.reason}",
             ) from None
 
         job_id = database.record_job(
@@ -198,5 +203,22 @@ def create_app(config: AppConfig) -> FastAPI:
                 status_code=404, detail="API key not found or already revoked"
             )
         return {"revoked": True, "id": key_id}
+
+    @app.get("/admin/diagnostics", dependencies=[Depends(require_admin)])
+    def diagnostics(request: Request) -> dict[str, object]:
+        executable = obfuscator.executable
+        bin_dir = obfuscator.bin_dir
+        tools: dict[str, bool] = {}
+        if bin_dir is not None:
+            tools = {name: (bin_dir / name).is_file() for name in _REQUIRED_LUAU_TOOLS}
+        return {
+            "version": VERSION,
+            "platform": sys.platform,
+            "executable": str(executable),
+            "executable_exists": executable.is_file(),
+            "bin_dir": str(bin_dir) if bin_dir is not None else None,
+            "bin_dir_tools": tools,
+            "test_obfuscation": obfuscator.diagnose(),
+        }
 
     return app

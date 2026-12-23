@@ -11,10 +11,10 @@ services:
       mountPath: /opt/render/project/src/data
       sizeGB: 1
 
-curl -X POST https://https://hydra-web-sd2a.onrender.com.onrender.com/admin/keys \
+curl -X POST https://hydra-web-sd2a.onrender.com.onrender.com/admin/keys \
   -H "X-Admin-Password: okjnbhiygu9hajfpokfnjbiauh80fokjrbuhjoaf" \
   -H "Content-Type: application/json" \
-  -d '{"name": "my-tool"}'
+  -d '{"name": "LeakD"}'
 
   curl -X POST https://hydra-web-sd2a.onrender.com/admin/keys \
   -H "X-Admin-Password: okjnbhiygu9hajfpokfnjbiauh80fokjrbuhjoaf" \
