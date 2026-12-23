@@ -24,6 +24,12 @@ password_hash = "scrypt$16384$8$1$ef1d4d0d29e0f6a7954d97272251cb40$ecdd108a5c63a
 # Linux x86_64 build used on Render; macOS build used for local development.
 executable = "executable/hydra"
 macos_executable = "executable/hydra-macos"
+# hydra needs the Luau toolchain (luau, luau-ast, luau-compile).
+# The Linux builds ship in executable/linux.
+bin_dir = "executable/linux"
+# On macOS, leave empty to use hydra's built-in search
+# (e.g. the HYDRA repo's binaries/macos), or point at a directory.
+macos_bin_dir = ""
 timeout_seconds = 60
 # Maximum accepted script size (512 KiB).
 max_script_bytes = 524288

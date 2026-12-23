@@ -38,6 +38,8 @@ class AdminConfig:
 class ObfuscatorConfig:
     executable: str
     macos_executable: str
+    bin_dir: str
+    macos_bin_dir: str
     timeout_seconds: int
     max_script_bytes: int
     max_concurrency: int
@@ -123,6 +125,8 @@ def load_config(path: str | Path | None = None) -> AppConfig:
         obfuscator=ObfuscatorConfig(
             executable=_non_empty_str(obfuscator, "executable", "obfuscator"),
             macos_executable=_str(obfuscator, "macos_executable", "obfuscator"),
+            bin_dir=_non_empty_str(obfuscator, "bin_dir", "obfuscator"),
+            macos_bin_dir=_str(obfuscator, "macos_bin_dir", "obfuscator"),
             timeout_seconds=_int(obfuscator, "timeout_seconds", "obfuscator", 1, 600),
             max_script_bytes=_int(
                 obfuscator, "max_script_bytes", "obfuscator", 1024, 16 * 1024 * 1024

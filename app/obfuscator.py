@@ -33,6 +33,9 @@ class ObfuscatorBusy(ObfuscationError):
     """All obfuscation slots are in use."""
 
 
+_REQUIRED_TOOLS = ("luau", "luau-ast", "luau-compile")
+
+
 def resolve_executable(executable: str, macos_executable: str, project_root: Path) -> Path:
     def absolute(value: str) -> Path:
         path = Path(value)
@@ -45,11 +48,35 @@ def resolve_executable(executable: str, macos_executable: str, project_root: Pat
     return absolute(executable)
 
 
+def resolve_bin_dir(bin_dir: str, macos_bin_dir: str, project_root: Path) -> Path | None:
+    """Directory holding the Luau toolchain hydra needs, or None for its default search."""
+    value = macos_bin_dir if sys.platform == "darwin" else bin_dir
+    if not value:
+        return None
+    path = Path(value)
+    return path if path.is_absolute() else project_root / path
+
+
 class Obfuscator:
-    def __init__(self, executable: Path, timeout_seconds: int, max_concurrency: int):
+    def __init__(
+        self,
+        executable: Path,
+        timeout_seconds: int,
+        max_concurrency: int,
+        bin_dir: Path | None = None,
+    ):
         if not executable.is_file():
             raise FileNotFoundError(f"HYDRA executable not found: {executable}")
+        if bin_dir is not None:
+            if not bin_dir.is_dir():
+                raise FileNotFoundError(f"Luau toolchain directory not found: {bin_dir}")
+            missing = [name for name in _REQUIRED_TOOLS if not (bin_dir / name).is_file()]
+            if missing:
+                raise FileNotFoundError(
+                    f"Luau toolchain directory {bin_dir} is missing: {', '.join(missing)}"
+                )
         self._executable = executable
+        self._bin_dir = bin_dir
         self._timeout = timeout_seconds
         self._slots = threading.BoundedSemaphore(max_concurrency)
         # prlimit applies CPU/memory/file-size limits without relying on
@@ -89,6 +116,8 @@ class Obfuscator:
                 "--oneline",
                 "--quiet",
             ]
+            if self._bin_dir is not None:
+                command += ["--bin-dir", str(self._bin_dir)]
             if self._prlimit:
                 command = [
                     self._prlimit,

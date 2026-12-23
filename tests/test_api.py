@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+import sys
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 from app.config import load_config
 from app.hashing import hash_password
 from app.main import create_app
+from app.obfuscator import Obfuscator, resolve_bin_dir
 
 WEB_ROOT = Path(__file__).resolve().parents[1]
 ADMIN_PASSWORD = "test-admin-password"
@@ -38,6 +40,8 @@ password_hash = "{hash_password(ADMIN_PASSWORD, salt=b'0123456789abcdef')}"
 [obfuscator]
 executable = "{(WEB_ROOT / 'executable' / 'hydra-macos').as_posix()}"
 macos_executable = ""
+bin_dir = "{(WEB_ROOT / 'executable' / 'linux').as_posix()}"
+macos_bin_dir = ""
 timeout_seconds = 30
 max_script_bytes = 4096
 max_concurrency = 2
@@ -210,3 +214,24 @@ def test_invalid_key_attempt_limit(tmp_path: Path) -> None:
         assert client.post("/api/v1/obfuscate", headers=bad, json={"script": "print(1)"}).status_code == 401
         assert client.post("/api/v1/obfuscate", headers=bad, json={"script": "print(1)"}).status_code == 401
         assert client.post("/api/v1/obfuscate", headers=bad, json={"script": "print(1)"}).status_code == 429
+
+
+def test_bin_dir_resolution(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert resolve_bin_dir("executable/linux", "", WEB_ROOT) == WEB_ROOT / "executable" / "linux"
+    monkeypatch.setattr(sys, "platform", "darwin")
+    assert resolve_bin_dir("executable/linux", "", WEB_ROOT) is None
+    assert (
+        resolve_bin_dir("executable/linux", "executable/macos", WEB_ROOT)
+        == WEB_ROOT / "executable" / "macos"
+    )
+
+
+def test_missing_bin_dir_fails_fast(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        Obfuscator(
+            executable=WEB_ROOT / "executable" / "hydra-macos",
+            bin_dir=tmp_path / "missing",
+            timeout_seconds=10,
+            max_concurrency=1,
+        )

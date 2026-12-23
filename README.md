@@ -35,7 +35,11 @@ web/
 │   └── ratelimit.py    # in-memory sliding window limiter
 ├── executable/
 │   ├── hydra           # Linux x86_64 build (used by Render)
-│   └── hydra-macos     # macOS arm64 build (local development)
+│   ├── hydra-macos     # macOS arm64 build (local development)
+│   └── linux/          # Luau 0.749 toolchain for Linux (hydra needs it)
+│       ├── luau
+│       ├── luau-ast
+│       └── luau-compile
 ├── tests/test_api.py
 ├── config.toml
 ├── render.yaml
@@ -131,7 +135,10 @@ curl -X POST https://YOUR-SERVICE.onrender.com/api/v1/obfuscate \
   -H "Content-Type: application/json" \
   -d '{"script": "local x = 1\nprint(x + 2)"}'
 ```
-
+curl -X POST https://hydra-web-sd2a.onrender.com/api/v1/obfuscate \
+  -H "X-API-Key: hydra_sk_3D29SseQpJ29zOJDOWDsj3Lh87WrSSIqVbyXNRXSuDA" \
+  -H "Content-Type: application/json" \
+  -d '{"script": "print"yo"' }
 Response (`200`):
 
 ```json
@@ -217,7 +224,7 @@ gh repo create hydra-web --private --source=. --remote=origin --push
 1. **New > Web Service**, pick the repository.
 2. Language: **Python**.
 3. Build Command:
-   `pip install -r requirements.txt && chmod +x executable/hydra`
+   `pip install -r requirements.txt && chmod +x executable/hydra executable/linux/luau executable/linux/luau-ast executable/linux/luau-compile`
 4. Start Command: `python -m app`
 5. Health Check Path: `/api/health`
 6. Add a **Disk**: mount path `/opt/render/project/src/data`, 1 GB.
@@ -241,6 +248,12 @@ gh repo create hydra-web --private --source=. --remote=origin --push
 this repository's Rust source), suitable for Render. `executable/hydra-macos`
 is included for local development on Apple Silicon.
 
+HYDRA requires the Luau toolchain (`luau`, `luau-ast`, `luau-compile`) to
+run. The Linux builds (Luau 0.749, as recommended by HYDRA) are committed in
+`executable/linux/` and passed to hydra with `--bin-dir` (configured in
+`config.toml`). On macOS, `macos_bin_dir` is empty, so hydra uses its own
+default search (e.g. the HYDRA repository's `binaries/macos`).
+
 If you rebuild HYDRA, replace the binary and keep the executable bit:
 
 ```bash
@@ -250,5 +263,5 @@ cp target/x86_64-unknown-linux-gnu/release/hydra web/executable/hydra
 chmod +x web/executable/hydra
 ```
 
-The `render.yaml` build command also runs `chmod +x executable/hydra` in
-case the executable bit is lost when the repository is cloned.
+The `render.yaml` build command also runs `chmod +x` on the binaries in case
+the executable bit is lost when the repository is cloned.

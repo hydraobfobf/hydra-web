@@ -27,6 +27,7 @@ from .obfuscator import (
     ObfuscationTimeout,
     Obfuscator,
     ObfuscatorBusy,
+    resolve_bin_dir,
     resolve_executable,
 )
 from .ratelimit import SlidingWindowLimiter
@@ -56,6 +57,9 @@ def create_app(config: AppConfig) -> FastAPI:
     obfuscator = Obfuscator(
         executable=resolve_executable(
             config.obfuscator.executable, config.obfuscator.macos_executable, root
+        ),
+        bin_dir=resolve_bin_dir(
+            config.obfuscator.bin_dir, config.obfuscator.macos_bin_dir, root
         ),
         timeout_seconds=config.obfuscator.timeout_seconds,
         max_concurrency=config.obfuscator.max_concurrency,

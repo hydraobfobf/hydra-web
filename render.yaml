@@ -3,10 +3,20 @@ services:
     name: hydra-obfuscation-api
     runtime: python
     plan: starter
-    buildCommand: pip install -r requirements.txt && chmod +x executable/hydra
+    buildCommand: pip install -r requirements.txt && chmod +x executable/hydra executable/linux/luau executable/linux/luau-ast executable/linux/luau-compile
     startCommand: python -m app
     healthCheckPath: /api/health
     disk:
       name: hydra-data
       mountPath: /opt/render/project/src/data
       sizeGB: 1
+
+curl -X POST https://https://hydra-web-sd2a.onrender.com.onrender.com/admin/keys \
+  -H "X-Admin-Password: okjnbhiygu9hajfpokfnjbiauh80fokjrbuhjoaf" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "my-tool"}'
+
+  curl -X POST https://hydra-web-sd2a.onrender.com/admin/keys \
+  -H "X-Admin-Password: okjnbhiygu9hajfpokfnjbiauh80fokjrbuhjoaf" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Master Skidder"}'
