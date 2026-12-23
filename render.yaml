@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: hydra-obfuscation-api
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt && chmod +x executable/hydra
+    startCommand: python -m app
+    healthCheckPath: /api/health
+    disk:
+      name: hydra-data
+      mountPath: /opt/render/project/src/data
+      sizeGB: 1

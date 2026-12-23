@@ -1,0 +1,36 @@
+# HYDRA obfuscation API configuration.
+#
+# No environment variables are used - every setting lives in this file.
+
+[server]
+# Render expects the service on port 10000 by default.
+host = "0.0.0.0"
+port = 10000
+
+[database]
+# SQLite database (a real embedded database, not a JSON file).
+# Relative paths are resolved from this project's root directory.
+# render.yaml mounts a persistent disk at /opt/render/project/src/data,
+# so "data/hydra.db" survives deploys and restarts on Render.
+path = "data/hydra.db"
+
+[admin]
+# scrypt hash of the admin password (the password itself is never stored).
+# Generate a new hash with:
+#   python -m app.hashing password
+password_hash = "scrypt$16384$8$1$ef1d4d0d29e0f6a7954d97272251cb40$ecdd108a5c63a7dd1792d7572893aa95ae8fb8858696c86d1c7577aba6062c8b"
+
+[obfuscator]
+# Linux x86_64 build used on Render; macOS build used for local development.
+executable = "executable/hydra"
+macos_executable = "executable/hydra-macos"
+timeout_seconds = 60
+# Maximum accepted script size (512 KiB).
+max_script_bytes = 524288
+# How many obfuscation jobs may run at the same time.
+max_concurrency = 2
+
+[rate_limit]
+obfuscate_per_minute = 30
+invalid_key_per_minute = 60
+admin_attempts_per_5_minutes = 30
